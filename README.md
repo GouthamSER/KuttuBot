@@ -3,6 +3,7 @@
 </p>
 
 <h1 align="center">ᴋᴜᴛᴛᴜ ʙᴏᴛ™</h1>
+<h3 align="center">Currently All Good. No Errors<br>Currently I'm Working on Go Lang<br>Check<a href="https://github.com/GouthamSER/KuttuBot-Go"> KuttuBot-Go</a></h3>
 
 <p align="center">
   A powerful Telegram auto-filter bot built with <a href="https://github.com/pyrogram/pyrogram">Pyrogram</a><br>
