@@ -23,6 +23,7 @@ from database.filters_mdb import (
     get_filters,
 )
 import logging
+from plugins.kuttu_extras import fix_template, remember_req, req_button, own_titles
 
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.ERROR)
@@ -1227,7 +1228,7 @@ async def auto_filter(client, msg, spoll=False):
         btn.append([InlineKeyboardButton(text="📃 1/1", callback_data="pages")])
 
     imdb = await get_poster(search, file=(files[0]).file_name) if settings["imdb"] else None
-    TEMPLATE = settings['template']
+    TEMPLATE = fix_template(settings['template'])
     if imdb:
         cap = TEMPLATE.format(
             query=search,
@@ -1314,6 +1315,8 @@ async def _spell_not_found(msg, text):
     ]]
     if query:
         button.append([InlineKeyboardButton('🔍 ɢᴏᴏɢʟᴇ 🔎', url=f"https://www.google.com/search?q={query}")])
+        remember_req(msg)
+        button.append(req_button(msg.from_user.id if msg.from_user else 0, msg.id))
     try:
         k = await msg.reply_text(
             text=script.SPOLL_NOT_FND,
@@ -1345,11 +1348,13 @@ async def advantage_spell_chok(client, msg):
 
     settings = await get_settings(msg.chat.id)
 
-    try:
-        movies = await get_poster(cleaned_query, bulk=True)
-    except Exception as e:
-        logger.exception(e)
-        movies = None
+    movies = [{'title': t} for t in await own_titles(cleaned_query)]   # titles we really have
+    if not movies:
+        try:
+            movies = await get_poster(cleaned_query, bulk=True)
+        except Exception as e:
+            logger.exception(e)
+            movies = None
 
     if not movies:
         await _spell_not_found(msg, mv_rqst)
@@ -1369,6 +1374,8 @@ async def advantage_spell_chok(client, msg):
         )]
         for k, movie_name in enumerate(movielist)
     ]
+    remember_req(msg)
+    btn.append(req_button(reqstr1, mv_id))
     btn.append([InlineKeyboardButton(text="✘ ᴄʟᴏsᴇ ✘", callback_data=f'spol#{reqstr1}#close_spellcheck')])
     spell_check_del = await msg.reply_text(
         text="<b>Sᴘᴇʟʟɪɴɢ Mɪꜱᴛᴀᴋᴇ Bʀᴏ ‼️\n\nᴅᴏɴ'ᴛ ᴡᴏʀʀʏ 😊 Cʜᴏᴏꜱᴇ ᴛʜᴇ ᴄᴏʀʀᴇᴄᴛ ᴏɴᴇ ʙᴇʟᴏᴡ 👇</b>",

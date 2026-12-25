@@ -1,8 +1,9 @@
-import asyncio, time, shutil, psutil, os, sys
+import random
+import re, asyncio, time, shutil, psutil, os, sys
 from pyrogram import Client, filters, enums
-from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.types import *
 from info import ADMINS
-from utils import humanbytes, temp
+from utils import humanbytes
 from urllib.parse import quote_plus
 
 CMD = ["/", "."]
@@ -180,55 +181,4 @@ def format_uptime_short(seconds: int) -> str:
     return " ".join(parts)
 
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-#           🔗  LINK GENERATOR
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-@Client.on_message(filters.command("link") & filters.user(ADMINS))
-async def generate_link(client, message):
-    """Generate a shareable Telegram deep link for a movie/file."""
-    try:
-        if len(message.command) < 2:
-            return await message.reply_text(
-                "<b>❗ No Movie Name Provided!</b>\n\n"
-                "<blockquote>"
-                "📌 <b>Usage:</b>  <code>/link &lt;movie name&gt;</code>\n\n"
-                "📎 <b>Example:</b>\n"
-                "   <code>/link game of thrones</code>\n"
-                "   <code>/link KGF Chapter 2</code>"
-                "</blockquote>",
-                parse_mode=enums.ParseMode.HTML
-            )
-
-        bot_username = client.me.username if client.me else temp.U_NAME
-        movie_query  = " ".join(message.command[1:]).lower()
-        movie_slug   = quote_plus(movie_query.replace(" ", "-"))
-        link         = f"https://t.me/{bot_username}?start=getfile-{movie_slug}"
-        share_url    = f"https://telegram.me/share/url?url={link}"
-
-        # Clean display name — title case
-        display_name = " ".join(message.command[1:]).title()
-
-        await message.reply_text(
-            f"<b>🔗 Deep Link Generated!</b>\n\n"
-            f"{'━' * 28}\n"
-            f"🎬 <b>Movie  :</b>  <code>{display_name}</code>\n"
-            f"🤖 <b>Bot    :</b>  @{bot_username}\n"
-            f"{'━' * 28}\n\n"
-            f"📎 <b>Your Link:</b>\n"
-            f"<code>{link}</code>\n\n"
-            f"<i>👇 Tap the button below to share it instantly!</i>",
-            reply_markup=InlineKeyboardMarkup([[
-                InlineKeyboardButton("📤 Share This Link", url=share_url),
-            ]]),
-            disable_web_page_preview=True,
-            parse_mode=enums.ParseMode.HTML
-        )
-
-    except Exception as e:
-        print(f"[generate_link] Error: {e}")
-        await message.reply_text(
-            "<b>⚠️ Something went wrong!</b>\n\n"
-            "<blockquote>Please try again or contact the admin.</blockquote>",
-            parse_mode=enums.ParseMode.HTML
-        )
+# 🔗 /link moved to plugins/kuttu_extras.py (movie post card + download button)

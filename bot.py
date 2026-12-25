@@ -56,6 +56,9 @@ class Bot(Client):
         logging.info(f"{me.first_name} with for Pyrogram v{__version__} (Layer {layer}) started on {me.username}.")
         logging.info(LOG_STR)
         await self.send_message(chat_id=LOG_CHANNEL, text=script.RESTART_TXT)#RESTART SND IN LOG_CHANNEL
+        from plugins.kuttu_extras import set_commands, db_watch
+        asyncio.create_task(set_commands(self))     # auto "/" menu, no BotFather needed
+        asyncio.create_task(db_watch(self))         # low database space warning
         print("Goutham SER own Bot</>")
         
         await clear_tokens()   # old website links die with the restart

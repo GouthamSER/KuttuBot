@@ -3,6 +3,7 @@ import re
 from pyrogram import Client, filters, enums
 from pyrogram.errors.exceptions.bad_request_400 import UserNotParticipant, MediaEmpty, PhotoInvalidDimensions, WebpageMediaEmpty
 from info import IMDB_TEMPLATE
+from plugins.kuttu_extras import fix_template
 from utils import extract_user, get_file_id, get_poster, last_online
 import time
 from datetime import datetime
@@ -184,7 +185,7 @@ async def imdb_callback(bot: Client, quer_y: CallbackQuery):
                 )
             ]
         ]
-    caption = IMDB_TEMPLATE.format(
+    caption = fix_template(IMDB_TEMPLATE).format(
         query = data['title'],
         title = data['title'],
         votes = data['votes'],
