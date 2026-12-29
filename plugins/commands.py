@@ -1,5 +1,6 @@
 import os
 import logging
+from file_meta import file_meta, exact_meta, probe_after_send
 import random
 import asyncio
 from Script import script
@@ -299,6 +300,7 @@ async def start(client, message):
             if CUSTOM_FILE_CAPTION:
                 try:
                     f_caption = CUSTOM_FILE_CAPTION.format(
+                        **file_meta(title, f_caption),
                         file_name='' if title is None else title,
                         file_size='' if size is None else size,
                         file_caption=''
@@ -320,9 +322,12 @@ async def start(client, message):
     title = files.file_name
     size = get_size(files.file_size)
     f_caption = files.caption
+    _raw_cap = f_caption
+    _exact = await exact_meta(file_id)
     if CUSTOM_FILE_CAPTION:
         try:
             f_caption = CUSTOM_FILE_CAPTION.format(
+                **file_meta(title, f_caption, _exact),
                 file_name='' if title is None else title,
                 file_size='' if size is None else size,
                 file_caption='' if f_caption is None else f_caption
@@ -339,6 +344,8 @@ async def start(client, message):
         caption=f_caption,
         protect_content=True if pre == 'filep' else False,
     )
+    if not _exact:
+        probe_after_send(client, m, file_id, title, size, _raw_cap)
     k = await client.send_message(
         chat_id=message.from_user.id,
         text=f"<blockquote><b><u>❗️❗️❗️IMPORTANT❗️️❗️❗️</u></b>\n\n⚠️ File will be deleted in 10 Mins\n\n📌 Save or forward it.</blockquote>"

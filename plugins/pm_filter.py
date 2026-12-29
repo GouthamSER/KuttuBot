@@ -23,6 +23,7 @@ from database.filters_mdb import (
     get_filters,
 )
 import logging
+from file_meta import file_meta, exact_meta, probe_after_send
 from plugins.kuttu_extras import fix_template, remember_req, req_button, own_titles
 
 logger = logging.getLogger(__name__)
@@ -216,9 +217,12 @@ async def _send_selected_file(client, chat_id, file, settings):
     title = file.file_name
     size = get_size(file.file_size)
     f_caption = getattr(file, "caption", None)
+    _raw_cap = f_caption
+    _exact = await exact_meta(file.file_id)
     if CUSTOM_FILE_CAPTION:
         try:
             f_caption = CUSTOM_FILE_CAPTION.format(
+                **file_meta(title, f_caption, _exact),
                 file_name='' if title is None else title,
                 file_size='' if size is None else size,
                 file_caption='' if f_caption is None else f_caption
@@ -227,12 +231,15 @@ async def _send_selected_file(client, chat_id, file, settings):
             logger.exception(e)
     if f_caption is None:
         f_caption = title
-    return await client.send_cached_media(
+    _sent = await client.send_cached_media(
         chat_id=chat_id,
         file_id=file.file_id,
         caption=f_caption,
         protect_content=settings['file_secure']
     )
+    if not _exact:
+        probe_after_send(client, _sent, file.file_id, title, size, _raw_cap)
+    return _sent
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -830,10 +837,13 @@ async def cb_handler(client: Client, query: CallbackQuery):
         title = files.file_name
         size = get_size(files.file_size)
         f_caption = files.caption
+        _raw_cap = f_caption
+        _exact = await exact_meta(file_id)
         settings = await get_settings(query.message.chat.id)
         if CUSTOM_FILE_CAPTION:
             try:
                 f_caption = CUSTOM_FILE_CAPTION.format(
+                    **file_meta(title, f_caption, _exact),
                     file_name='' if title is None else title,
                     file_size='' if size is None else size,
                     file_caption='' if f_caption is None else f_caption
@@ -858,6 +868,8 @@ async def cb_handler(client: Client, query: CallbackQuery):
                     caption=f_caption,
                     protect_content=True if ident == "filep" else False
                 )
+                if not _exact:
+                    probe_after_send(client, m, file_id, title, size, _raw_cap)
                 await safe_answer(query, '**Already Sent In your Pm**', show_alert=True)
                 asyncio.create_task(_auto_delete_file(client, m))
         except UserIsBlocked:
@@ -880,9 +892,12 @@ async def cb_handler(client: Client, query: CallbackQuery):
         title = files.file_name
         size = get_size(files.file_size)
         f_caption = files.caption
+        _raw_cap = f_caption
+        _exact = await exact_meta(file_id)
         if CUSTOM_FILE_CAPTION:
             try:
                 f_caption = CUSTOM_FILE_CAPTION.format(
+                    **file_meta(title, f_caption, _exact),
                     file_name='' if title is None else title,
                     file_size='' if size is None else size,
                     file_caption='' if f_caption is None else f_caption
@@ -899,6 +914,8 @@ async def cb_handler(client: Client, query: CallbackQuery):
             caption=f_caption,
             protect_content=True if ident == 'checksubp' else False
         )
+        if not _exact:
+            probe_after_send(client, m, file_id, title, size, _raw_cap)
         asyncio.create_task(_auto_delete_file(client, m))
         return
 

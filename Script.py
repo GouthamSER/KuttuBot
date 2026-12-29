@@ -171,10 +171,15 @@ class script(object):
 
     RESULT_TXT = """✅ <b>𝖧𝖾𝗒 {}!  𝖨 𝖿𝗈𝗎𝗇𝖽 𝗂𝗍 𝗂𝗇 𝗆𝗒 𝖽𝖺𝗍𝖺𝖻𝖺𝗌𝖾 🎯</b>"""
 
-    CUSTOM_FILE_CAPTION = """<b>📁 𝖥𝗂𝗅𝖾 𝖭𝖺𝗆𝖾 : {file_name}
-📦 𝖥𝗂𝗅𝖾 𝖲𝗂𝗓𝖾 : {file_size}
+    CUSTOM_FILE_CAPTION = """<b>📁 {file_name}</b>
 
-┌────────────────┐
+<b>Size🎲 :</b> {file_size}
+<b>Quality 💡:</b> {quality}
+
+<b>Lang 🧩:</b> {lang}
+<b>Sub 📄:</b> {sub}
+
+<b>┌────────────────┐
 ✨ <a href="https://t.me/+53lB8qzQaGFlNDll">𝖩𝗈𝗂𝗇 𝖤𝗅𝖽𝗈𝗋𝖺𝖽𝗈 :)</a>
 └────────────────┘
 
