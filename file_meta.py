@@ -183,26 +183,42 @@ def from_mediainfo(js: str, file_name: str):
     return {"quality": " ".join(parts) or "N/A", "lang": lang, "sub": sub}
 
 
-def _coll():
-    from database.users_chats_db import db
-    return db.db["file_meta"]      # own collection: the umongo `files` model must not see extra fields
+# Small in-memory cache (RAM only, nothing is written to the database). Lost on restart.
+from collections import OrderedDict
+_CACHE = OrderedDict()
+_CACHE_MAX = 500            # about 100 KB
+_LEGACY_DROPPED = False
 
 
 async def exact_meta(file_id):
-    try:
-        return await _coll().find_one({"_id": file_id})
-    except Exception:
-        return None
+    """What mediainfo found earlier for this file (this run only), else None."""
+    global _LEGACY_DROPPED
+    if not _LEGACY_DROPPED:                 # remove the cache collection an earlier build may have made
+        _LEGACY_DROPPED = True
+        try:
+            from database.users_chats_db import db
+            await db.db["file_meta"].drop()
+        except Exception:
+            pass
+    return _CACHE.get(file_id)
+
+
+def _cache_put(file_id, meta):
+    _CACHE[file_id] = meta
+    _CACHE.move_to_end(file_id)
+    while len(_CACHE) > _CACHE_MAX:
+        _CACHE.popitem(last=False)
 
 
 _SEM = asyncio.Semaphore(2)        # at most 2 mediainfo reads at once (low memory)
 _INFLIGHT = set()
+_BAD = {}                          # file id -> time of a failed read; do not retry for a day
 
 
 def probe_after_send(client, sent, file_id, name, size, raw_caption):
     """Call right after send_cached_media: reads the real tracks in the background, caches them and
     corrects the caption of the message that was just sent."""
-    if sent is not None and file_id not in _INFLIGHT:
+    if sent is not None and file_id not in _INFLIGHT and time.time() - _BAD.get(file_id, 0) > 86400:
         asyncio.create_task(_probe(client, sent, file_id, name, size, raw_caption))
 
 
@@ -212,29 +228,36 @@ async def _probe(client, sent, file_id, name, size, raw_caption):
     try:
         async with _SEM:
             if await exact_meta(file_id):
-                return
-            data = bytearray()
-            async for chunk in client.stream_media(sent, limit=6):          # 6 x 1 MB
-                data += chunk
-            if not data:
-                return
-            tmp = tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(name or "")[1] or ".mkv")
-            try:
-                tmp.write(data)
-                tmp.close()
-                proc = await asyncio.create_subprocess_exec(
-                    "mediainfo", "--Output=JSON", tmp.name,
-                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-                out, _ = await asyncio.wait_for(proc.communicate(), timeout=20)
-            finally:
+                return                              # already known
+            meta = None
+            for chunks in (1, 4):                   # 1 MB covers almost every MKV; big MP4 headers get 4 MB
+                data = bytearray()
+                async for chunk in client.stream_media(sent, limit=chunks):
+                    data += chunk
+                if not data:
+                    break
+                tmp = tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(name or "")[1] or ".mkv")
                 try:
-                    os.remove(tmp.name)            # never leave temp files behind
-                except OSError:
-                    pass
-            meta = from_mediainfo(out.decode("utf-8", "ignore"), name)
+                    tmp.write(data)
+                    tmp.close()
+                    proc = await asyncio.create_subprocess_exec(
+                        "mediainfo", "--Output=JSON", tmp.name,
+                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+                    out, _ = await asyncio.wait_for(proc.communicate(), timeout=20)
+                finally:
+                    try:
+                        os.remove(tmp.name)         # never leave temp files behind
+                    except OSError:
+                        pass
+                meta = from_mediainfo(out.decode("utf-8", "ignore"), name)
+                if meta or len(data) < chunks * 1024 * 1024:
+                    break                           # read fine, or the whole file was smaller than the window
             if not meta:
+                _BAD[file_id] = time.time()
+                if len(_BAD) > 2000:
+                    _BAD.pop(next(iter(_BAD)))
                 return                              # keep the name-based caption, cache nothing
-            await _coll().replace_one({"_id": file_id}, {"_id": file_id, **meta, "ts": int(time.time())}, upsert=True)
+            _cache_put(file_id, meta)
             if CUSTOM_FILE_CAPTION:
                 new_cap = CUSTOM_FILE_CAPTION.format(
                     **meta, file_name=name or "", file_size=size or "", file_caption=raw_caption or "")
@@ -243,6 +266,7 @@ async def _probe(client, sent, file_id, name, size, raw_caption):
                 except Exception as e:             # message deleted / not modified
                     logger.debug(f"probe edit: {e}")
     except Exception as e:
+        _BAD[file_id] = time.time()             # e.g. file on another data center: do not retry today
         logger.warning(f"probe {name!r}: {e}")
     finally:
         _INFLIGHT.discard(file_id)
